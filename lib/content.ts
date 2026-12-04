@@ -144,7 +144,59 @@ export const clients = [
     glowColor: "rgba(244, 63, 94, 0.4)",
     badgeBorder: "border-rose-400/40 text-rose-300 bg-rose-950/40",
     themePill: "bg-rose-500/10 text-rose-400 border-rose-500/20"
-  }
+  },
+
+  {
+    name: "Girdhenuu",
+    scope: "Meta Ads",
+    category: "Agriculture, Indigenous Cattle & Dairy",
+    logo: "/clients/girdhenuu.jpg",
+    url: "https://www.instagram.com/girdhenuu/",
+    tagline: "Traditional Dairy Branding, Natural Farming & Rural Heritage",
+    description:
+      "Girdhenuu is provisionally positioned around indigenous cattle, traditional dairy practices, and agricultural heritage. Its potential brand storytelling direction focuses on natural farming, cattle care, traditional values, and sustainable rural livelihoods.",
+    caseHighlight:
+      "Creating an authentic agricultural brand identity through rural storytelling, indigenous cattle awareness, traditional dairy culture, and natural farming communication.",
+    metrics: [],
+    highlights: [
+      "Indigenous Cattle & Dairy Awareness Creatives",
+      "Traditional Farming & Rural Lifestyle Content",
+      "Natural Dairy Product Storytelling",
+      "Cattle Care & Agricultural Education",
+      "Brand Awareness & Community Engagement"
+    ],
+    accent: "from-amber-600/30 via-yellow-500/15 to-transparent",
+    glowColor: "rgba(217, 119, 6, 0.4)",
+    badgeBorder: "border-amber-400/40 text-amber-300 bg-amber-950/40",
+    themePill: "bg-amber-500/10 text-amber-400 border-amber-500/20"
+  },
+
+  {
+    name: "Superstar Seeds Company",
+    scope: "meta Ads",
+    category: "Agriculture, Hybrid Seeds & Crop Science",
+    logo: "/clients/superstar-seeds.jpg",
+    url: "https://www.instagram.com/superstarseedscompany/",
+    tagline: "Agricultural Branding, Seed Promotion & Farmer Engagement",
+    description:
+      "Superstar Seeds Company operates in the agricultural seeds sector, with a brand identity focused on farming, seed products, crop cultivation, and agricultural growth. Its digital positioning can emphasize product awareness, crop-focused content, farming education, and farmer engagement.",
+    caseHighlight:
+      "Building agricultural brand awareness through seed product showcases, crop-focused storytelling, farming education, and visual communication for the agricultural community.",
+    metrics: [],
+    highlights: [
+      "Agricultural Seed Product Showcases",
+      "Hybrid Seed & Crop Promotion Creatives",
+      "Farming Awareness & Educational Content",
+      "Crop Growth & Agricultural Visual Storytelling",
+      "Farmer-Focused Social Media Communication"
+    ],
+    accent: "from-green-600/30 via-lime-500/15 to-transparent",
+    glowColor: "rgba(34, 197, 94, 0.4)",
+    badgeBorder: "border-green-400/40 text-green-300 bg-green-950/40",
+    themePill: "bg-green-500/10 text-green-400 border-green-500/20"
+  },
+
+
 
 ];
 
