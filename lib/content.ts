@@ -119,7 +119,33 @@ export const clients = [
     glowColor: "rgba(236, 72, 153, 0.4)",
     badgeBorder: "border-pink-400/40 text-pink-300 bg-pink-950/40",
     themePill: "bg-fuchsia-500/10 text-fuchsia-400 border-fuchsia-500/20"
+  },
+
+  {
+    name: "The Look Book",
+    scope: "Full Social Media",
+    category: "Luxury Unisex Salon & Beauty Services",
+    logo: "/clients/the-look-book.jpg",
+    url: "https://www.instagram.com/thelookbook_salon/",
+    tagline: "Luxury Beauty Branding, Hair Transformations & Salon Experiences",
+    description:
+      "The Look Book is a modern salon and beauty studio focused on personalized hair styling, professional grooming, skincare, makeup, and premium beauty experiences. Its brand positioning emphasizes creativity, individual expression, expert care, and contemporary beauty trends.",
+    caseHighlight:
+      "Positioning a premium salon brand through visual storytelling, showcasing hair transformations, beauty services, personalized experiences, and professional styling expertise.",
+    metrics: [],
+    highlights: [
+      "Professional Hair Styling & Transformation Showcases",
+      "Luxury Beauty, Skincare & Grooming Services",
+      "Makeup, Nail Art & Bridal Beauty Experiences",
+      "Salon Branding & Visual Content Storytelling",
+      "Personalized Beauty Experiences & Client Engagement"
+    ],
+    accent: "from-rose-600/30 via-pink-500/15 to-transparent",
+    glowColor: "rgba(244, 63, 94, 0.4)",
+    badgeBorder: "border-rose-400/40 text-rose-300 bg-rose-950/40",
+    themePill: "bg-rose-500/10 text-rose-400 border-rose-500/20"
   }
+
 ];
 
 export const services = [
