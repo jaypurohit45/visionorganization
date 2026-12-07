@@ -12,7 +12,6 @@ const config: Config = {
         ink: "#05070d",
         night: "#07111f",
         electric: "#149cff",
-        cyan: "#22d3ee",
         royal: "#2557ff"
       },
       boxShadow: {

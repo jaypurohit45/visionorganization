@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useMotionValue, useScroll, useSpring } from "framer-motion";
 import { useLenis } from "lenis/react";
+import GallerySection from "@/components/gallery-section";
 import {
   ArrowUp,
   ChevronRight,
@@ -195,6 +196,7 @@ export default function VisionPortfolio() {
 
       <StatsSection />
       <ClientsSection />
+      <GallerySection />
       <ServicesSection />
       <PortfolioSection query={query} setQuery={setQuery} projects={filteredProjects} setActiveProject={setActiveProject} />
       <AboutSection />
@@ -224,7 +226,7 @@ function SiteNav({
       <nav className="glass glass-blur mx-auto flex max-w-7xl items-center justify-between rounded-full px-4 py-3">
         <a href="#home" className="flex items-center gap-3" aria-label="Vision Organisation home">
           <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-cyan-200/30 bg-black light:border-slate-200">
-            <Image src="/logo.jpg" alt="Vision Organisation logo" width={48} height={48} className="h-full w-full object-cover" />
+            <Image src="/logo.jpg" alt="Vision Organisation logo" width={48} height={48} className="h-full w-full object-cover" priority />
           </span>
           <span className="hidden font-display text-lg font-bold sm:block">Vision Organisation</span>
         </a>

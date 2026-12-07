@@ -21,6 +21,7 @@ export const primaryEmail = "infovisionorganisation@gmail.com";
 export const navItems = [
   "Home",
   "Clients",
+  "Gallery",
   "Services",
   "Portfolio",
   "About",
