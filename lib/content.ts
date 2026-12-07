@@ -61,7 +61,7 @@ export const clients = [
     ],
     accent: "from-blue-600/30 via-cyan-500/15 to-transparent",
     glowColor: "rgba(59, 130, 246, 0.4)",
-    badgeBorder: "border-cyan-400/40 text-cyan-300 bg-cyan-950/40",
+    badgeBorder: "border-cyan-400/40 text-cyan-300 bg-cyan-950/40 light:border-cyan-300 light:text-cyan-800 light:bg-cyan-50",
     themePill: "bg-blue-500/10 text-blue-400 border-blue-500/20"
   },
   {
@@ -88,7 +88,7 @@ export const clients = [
     ],
     accent: "from-teal-600/30 via-emerald-500/15 to-transparent",
     glowColor: "rgba(20, 184, 166, 0.4)",
-    badgeBorder: "border-teal-400/40 text-teal-300 bg-teal-950/40",
+    badgeBorder: "border-teal-400/40 text-teal-300 bg-teal-950/40 light:border-teal-300 light:text-teal-800 light:bg-teal-50",
     themePill: "bg-teal-500/10 text-teal-400 border-teal-500/20"
   },
   {
@@ -117,11 +117,12 @@ export const clients = [
     ],
     accent: "from-fuchsia-600/30 via-pink-500/15 to-transparent",
     glowColor: "rgba(236, 72, 153, 0.4)",
-    badgeBorder: "border-pink-400/40 text-pink-300 bg-pink-950/40",
+    badgeBorder: "border-pink-400/40 text-pink-300 bg-pink-950/40 light:border-pink-300 light:text-pink-800 light:bg-pink-50",
     themePill: "bg-fuchsia-500/10 text-fuchsia-400 border-fuchsia-500/20"
   },
 
   {
+    id: "the-look-book",
     name: "The Look Book",
     scope: "Full Social Media",
     category: "Luxury Unisex Salon & Beauty Services",
@@ -142,11 +143,12 @@ export const clients = [
     ],
     accent: "from-rose-600/30 via-pink-500/15 to-transparent",
     glowColor: "rgba(244, 63, 94, 0.4)",
-    badgeBorder: "border-rose-400/40 text-rose-300 bg-rose-950/40",
+    badgeBorder: "border-rose-400/40 text-rose-300 bg-rose-950/40 light:border-rose-300 light:text-rose-800 light:bg-rose-50",
     themePill: "bg-rose-500/10 text-rose-400 border-rose-500/20"
   },
 
   {
+    id: "girdhenuu",
     name: "Girdhenuu",
     scope: "Meta Ads",
     category: "Agriculture, Indigenous Cattle & Dairy",
@@ -167,11 +169,12 @@ export const clients = [
     ],
     accent: "from-amber-600/30 via-yellow-500/15 to-transparent",
     glowColor: "rgba(217, 119, 6, 0.4)",
-    badgeBorder: "border-amber-400/40 text-amber-300 bg-amber-950/40",
+    badgeBorder: "border-amber-400/40 text-amber-300 bg-amber-950/40 light:border-amber-300 light:text-amber-800 light:bg-amber-50",
     themePill: "bg-amber-500/10 text-amber-400 border-amber-500/20"
   },
 
   {
+    id: "superstar-seeds",
     name: "Superstar Seeds Company",
     scope: "meta Ads",
     category: "Agriculture, Hybrid Seeds & Crop Science",
@@ -192,7 +195,7 @@ export const clients = [
     ],
     accent: "from-green-600/30 via-lime-500/15 to-transparent",
     glowColor: "rgba(34, 197, 94, 0.4)",
-    badgeBorder: "border-green-400/40 text-green-300 bg-green-950/40",
+    badgeBorder: "border-green-400/40 text-green-300 bg-green-950/40 light:border-green-300 light:text-green-800 light:bg-green-50",
     themePill: "bg-green-500/10 text-green-400 border-green-500/20"
   },
 

@@ -1,15 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AnimatePresence, motion, useMotionValue, useScroll, useSpring } from "framer-motion";
+import { useLenis } from "lenis/react";
 import {
-  ArrowRight,
   ArrowUp,
-  CheckCircle2,
-  ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Instagram,
   Mail,
   MapPin,
@@ -18,7 +15,6 @@ import {
   PhoneCall,
   Search,
   Send,
-  Sparkles,
   Star,
   Sun,
   X
@@ -55,21 +51,82 @@ function slug(label: string) {
   return label.toLowerCase().replace(/\s+/g, "-");
 }
 
+// Theme lives on <html class="light"> (set before paint by the script in layout.tsx).
+function subscribeTheme(callback: () => void) {
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+
+function useLightMode() {
+  const lightMode = useSyncExternalStore(
+    subscribeTheme,
+    () => document.documentElement.classList.contains("light"),
+    () => false
+  );
+  const setLightMode = useCallback((value: boolean) => {
+    document.documentElement.classList.toggle("light", value);
+    try {
+      localStorage.setItem("vo-theme", value ? "light" : "dark");
+    } catch {
+      // storage unavailable (private mode); the toggle still works for this visit
+    }
+  }, []);
+  return [lightMode, setLightMode] as const;
+}
+
+function CursorFollower() {
+  const [active, setActive] = useState(false);
+  const activeRef = useRef(false);
+  const cursorX = useMotionValue(-100);
+  const cursorY = useMotionValue(-100);
+  const x = useSpring(cursorX, { stiffness: 260, damping: 30, mass: 0.6 });
+  const y = useSpring(cursorY, { stiffness: 260, damping: 30, mass: 0.6 });
+
+  useEffect(() => {
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    const onMove = (event: PointerEvent) => {
+      cursorX.set(event.clientX);
+      cursorY.set(event.clientY);
+      if (!activeRef.current) {
+        activeRef.current = true;
+        setActive(true);
+      }
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [cursorX, cursorY]);
+
+  if (!active) return null;
+  return (
+    <motion.div
+      aria-hidden
+      className="pointer-events-none fixed left-0 top-0 z-[120] -ml-6 -mt-6 hidden h-12 w-12 rounded-full border border-cyan-200/40 will-change-transform md:block light:border-blue-600/40"
+      style={{ x, y }}
+    />
+  );
+}
+
+function ScrollProgress() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 200, damping: 40, restDelta: 0.001 });
+  return (
+    <motion.div
+      aria-hidden
+      className="fixed inset-x-0 top-0 z-[130] h-1 origin-left bg-gradient-to-r from-cyan-300 via-blue-500 to-violet-500"
+      style={{ scaleX }}
+    />
+  );
+}
+
 
 export default function VisionPortfolio() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [lightMode, setLightMode] = useState(false);
+  const [lightMode, setLightMode] = useLightMode();
   const [activeProject, setActiveProject] = useState<Project | null>(null);
   const [activeFaq, setActiveFaq] = useState(0);
-  const [sent, setSent] = useState(false);
   const [query, setQuery] = useState("");
-  const [progress, setProgress] = useState(0);
-  const [mouseActive, setMouseActive] = useState(false);
-
-  const cursorX = useMotionValue(-100);
-  const cursorY = useMotionValue(-100);
-  const springX = useSpring(cursorX, { stiffness: 180, damping: 28 });
-  const springY = useSpring(cursorY, { stiffness: 180, damping: 28 });
+  const lenis = useLenis();
 
   const filteredProjects = useMemo(() => {
     const needle = query.toLowerCase();
@@ -78,56 +135,38 @@ export default function VisionPortfolio() {
     );
   }, [query]);
 
+  // Freeze page scroll while the case-study modal is open; Escape closes it.
   useEffect(() => {
-    document.body.classList.toggle("light", lightMode);
-  }, [lightMode]);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(max > 0 ? (window.scrollY / max) * 100 : 0);
+    if (!activeProject) return;
+    lenis?.stop();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActiveProject(null);
     };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    const onMove = (event: MouseEvent) => {
-      if (!mouseActive) setMouseActive(true);
-      cursorX.set(event.clientX);
-      cursorY.set(event.clientY);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      lenis?.start();
+      window.removeEventListener("keydown", onKey);
     };
-    window.addEventListener("mousemove", onMove);
-    return () => window.removeEventListener("mousemove", onMove);
-  }, [cursorX, cursorY, mouseActive]);
-
+  }, [activeProject, lenis]);
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
-
-      {mouseActive && (
-        <motion.div
-          className="pointer-events-none fixed z-[120] hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/35 mix-blend-screen md:block"
-          style={{ left: springX, top: springY }}
-        />
-      )}
-
-      <div className="fixed left-0 top-0 z-[130] h-1 bg-gradient-to-r from-cyan-300 via-blue-500 to-violet-500" style={{ width: `${progress}%` }} />
+      <CursorFollower />
+      <ScrollProgress />
 
       <SiteNav menuOpen={menuOpen} setMenuOpen={setMenuOpen} lightMode={lightMode} setLightMode={setLightMode} />
 
-      <section id="home" className="hero-mask relative flex min-h-[100svh] items-center overflow-hidden px-5 pb-20 pt-28 sm:px-8 lg:px-12">
+      <section id="home" className="relative flex min-h-[100svh] items-center overflow-hidden px-5 pb-20 pt-28 sm:px-8 lg:px-12">
         <div className="absolute inset-0">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(20,156,255,.25),transparent_28rem)]" />
-          <div className="absolute left-1/2 top-1/2 h-[42rem] w-[42rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/10 bg-[conic-gradient(from_120deg,rgba(34,211,238,.16),transparent,rgba(139,92,246,.16),transparent)] blur-sm motion-safe:animate-[spin_28s_linear_infinite]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(20,156,255,.25),transparent_28rem)] light:bg-[radial-gradient(circle_at_50%_35%,rgba(37,87,255,.12),transparent_28rem)]" />
+          <div className="absolute left-1/2 top-1/2 h-[42rem] w-[42rem] -ml-[21rem] -mt-[21rem] rounded-full border border-white/10 bg-[conic-gradient(from_120deg,rgba(34,211,238,.16),transparent,rgba(139,92,246,.16),transparent)] will-change-transform motion-safe:animate-[spin_28s_linear_infinite] light:border-blue-900/10 light:bg-[conic-gradient(from_120deg,rgba(37,87,255,.10),transparent,rgba(139,92,246,.10),transparent)]" />
           <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[var(--background)] to-transparent" />
         </div>
 
         <div className="relative z-10 mx-auto grid w-full max-w-7xl gap-10 lg:items-center">
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}>
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-cyan-100 backdrop-blur">
-              <span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_20px_rgba(34,211,238,.9)]" />
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-cyan-100 light:border-blue-200 light:bg-blue-50 light:text-blue-800">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-300 shadow-[0_0_20px_rgba(34,211,238,.9)] light:bg-blue-600 light:shadow-none" />
               Marketing Agency | Content Creation & Social Media Management
             </div>
             <h1 className="max-w-5xl font-display text-5xl font-bold leading-[0.94] text-balance sm:text-7xl lg:text-8xl">Helping Brands Grow Digitally.</h1>
@@ -135,17 +174,17 @@ export default function VisionPortfolio() {
               Creative Marketing Solutions That Generate Real Growth. Vision Organisation builds premium content, Instagram systems, branding, and performance campaigns for ambitious brands.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <a href="#portfolio" className="group inline-flex items-center justify-center rounded-full bg-white px-6 py-4 font-semibold text-slate-950 transition hover:scale-[1.02]">
+              <a href="#portfolio" className="group inline-flex items-center justify-center rounded-full bg-white px-6 py-4 font-semibold text-slate-950 transition hover:scale-[1.02] light:bg-slate-950 light:text-white">
                 View Portfolio <ChevronRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1" />
               </a>
-              <a href="#contact" className="inline-flex items-center justify-center rounded-full border border-white/15 bg-white/10 px-6 py-4 font-semibold backdrop-blur transition hover:bg-white/15">
+              <a href="#contact" className="inline-flex items-center justify-center rounded-full border border-white/15 bg-white/10 px-6 py-4 font-semibold transition hover:bg-white/15 light:border-slate-300 light:bg-white light:text-slate-900 light:hover:bg-slate-50">
                 Contact Us
               </a>
             </div>
             <div className="mt-12 grid grid-cols-3 gap-3 sm:max-w-2xl">
               {trustBullets.map((item) => (
                 <div key={item.label} className="glass rounded-[8px] p-3">
-                  <item.icon className="mb-3 h-5 w-5 text-cyan-200" />
+                  <item.icon className="mb-3 h-5 w-5 text-cyan-200 light:text-blue-700" />
                   <p className="text-sm font-medium">{item.label}</p>
                 </div>
               ))}
@@ -182,9 +221,9 @@ function SiteNav({
 }) {
   return (
     <header className="fixed inset-x-0 top-0 z-[110] px-4 pt-4 sm:px-6">
-      <nav className="glass mx-auto flex max-w-7xl items-center justify-between rounded-full px-4 py-3">
+      <nav className="glass glass-blur mx-auto flex max-w-7xl items-center justify-between rounded-full px-4 py-3">
         <a href="#home" className="flex items-center gap-3" aria-label="Vision Organisation home">
-          <span className="h-10 w-10 overflow-hidden rounded-full border border-cyan-200/30 bg-black">
+          <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-cyan-200/30 bg-black light:border-slate-200">
             <Image src="/logo.jpg" alt="Vision Organisation logo" width={48} height={48} className="h-full w-full object-cover" />
           </span>
           <span className="hidden font-display text-lg font-bold sm:block">Vision Organisation</span>
@@ -197,23 +236,23 @@ function SiteNav({
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => setLightMode(!lightMode)} className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/10" aria-label="Toggle color mode">
+          <button onClick={() => setLightMode(!lightMode)} className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/10 transition hover:bg-white/15 light:border-slate-200 light:bg-white light:text-slate-800 light:hover:bg-slate-100" aria-label={lightMode ? "Switch to dark mode" : "Switch to light mode"}>
             {lightMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>
-          <a href="#contact" className="hidden rounded-full bg-white px-5 py-3 text-sm font-semibold text-slate-950 transition hover:scale-[1.02] sm:inline-flex">
+          <a href="#contact" className="hidden rounded-full bg-white px-5 py-3 text-sm font-semibold text-slate-950 transition hover:scale-[1.02] light:bg-slate-950 light:text-white sm:inline-flex">
             Let&apos;s Work Together
           </a>
-          <button onClick={() => setMenuOpen(!menuOpen)} className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/10 lg:hidden" aria-label="Toggle menu">
+          <button onClick={() => setMenuOpen(!menuOpen)} className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/10 light:border-slate-200 light:bg-white light:text-slate-800 lg:hidden" aria-label="Toggle menu" aria-expanded={menuOpen}>
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </nav>
       <AnimatePresence>
         {menuOpen && (
-          <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} className="glass mx-auto mt-3 max-w-7xl rounded-[8px] p-4 lg:hidden">
+          <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} className="glass glass-blur mx-auto mt-3 max-w-7xl rounded-[8px] p-4 lg:hidden">
             <div className="grid gap-2 sm:grid-cols-2">
               {navItems.map((item) => (
-                <a key={item} onClick={() => setMenuOpen(false)} href={`#${slug(item)}`} className="rounded-[8px] px-4 py-3 text-lg font-medium hover:bg-white/10">
+                <a key={item} onClick={() => setMenuOpen(false)} href={`#${slug(item)}`} className="rounded-[8px] px-4 py-3 text-lg font-medium hover:bg-white/10 light:text-slate-800 light:hover:bg-slate-100">
                   {item}
                 </a>
               ))}
@@ -266,7 +305,7 @@ function ClientsSection() {
             key={client.id}
             {...fadeUp}
             transition={{ ...fadeUp.transition, delay: index * 0.1 }}
-            className="group glass relative flex flex-col items-center justify-between rounded-2xl p-7 text-center transition-all duration-300 hover:-translate-y-2 hover:border-cyan-300/40 hover:shadow-glow"
+            className="group glass relative flex flex-col items-center justify-between rounded-2xl p-7 text-center transition-all duration-300 hover:-translate-y-2 hover:border-cyan-300/40 hover:shadow-glow light:hover:border-blue-300 light:hover:shadow-[0_18px_40px_rgba(30,58,138,.14)]"
           >
             {/* Logo */}
             <div className="relative mb-5 h-28 w-28 overflow-hidden rounded-2xl border border-white/20 bg-black/60 p-2 shadow-xl transition-transform duration-300 group-hover:scale-105 light:border-slate-200 light:bg-white">
@@ -303,7 +342,7 @@ function ServicesSection() {
       <SectionHeading eyebrow="Services" title="Everything your brand needs to look credible and grow faster." copy="A complete content and marketing operating system, built with premium design, execution, and weekly optimization." />
       <div className="mx-auto grid max-w-7xl gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {services.map((service, index) => (
-          <motion.article key={service.title} {...fadeUp} transition={{ ...fadeUp.transition, delay: index * 0.025 }} className="group rounded-[8px] border border-white/10 bg-white/[.055] p-5 backdrop-blur transition duration-300 hover:-translate-y-2 hover:bg-white/[.09] hover:shadow-glow light:border-slate-200 light:bg-white/70">
+          <motion.article key={service.title} {...fadeUp} transition={{ ...fadeUp.transition, delay: index * 0.025 }} className="group rounded-[8px] border border-white/10 bg-white/[.055] p-5 backdrop-blur transition duration-300 hover:-translate-y-2 hover:bg-white/[.09] hover:shadow-glow light:border-slate-200 light:bg-white light:hover:bg-white light:hover:shadow-[0_18px_40px_rgba(30,58,138,.12)]">
             <service.icon className="mb-8 h-6 w-6 text-cyan-200 light:text-blue-700" />
             <h3 className="font-display text-xl font-semibold">{service.title}</h3>
             <p className="mt-3 max-h-14 overflow-hidden text-sm leading-6 text-white/58 transition-all duration-300 group-hover:max-h-40 light:text-slate-600">{service.copy}</p>
@@ -337,17 +376,17 @@ function PortfolioSection({
   return (
     <section id="portfolio" className="px-5 py-20 sm:px-8 lg:px-12">
       <SectionHeading eyebrow="Portfolio" title="Case studies built around visibility, trust, and measurable growth." copy="A closer look at campaigns shaped around stronger visibility, cleaner positioning, and enquiries that are easier to convert." />
-      <div className="mx-auto mb-6 flex max-w-7xl items-center gap-3 rounded-full border border-white/10 bg-white/[.06] px-4 py-3 light:border-slate-200 light:bg-white/75">
+      <div className="mx-auto mb-6 flex max-w-7xl items-center gap-3 rounded-full border border-white/10 bg-white/[.06] px-4 py-3 transition focus-within:border-cyan-300/50 light:border-slate-200 light:bg-white light:focus-within:border-blue-400">
         <Search className="h-5 w-5 text-cyan-200 light:text-blue-700" />
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects, industries, metrics..." className="w-full bg-transparent text-sm outline-none placeholder:text-white/40 light:placeholder:text-slate-500" aria-label="Search portfolio projects" />
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects, industries, metrics..." className="w-full bg-transparent text-sm outline-none placeholder:text-white/40 light:text-slate-900 light:placeholder:text-slate-500" aria-label="Search portfolio projects" />
       </div>
       <div className="mx-auto grid max-w-7xl gap-5 lg:grid-cols-3">
         {visibleProjects.map((project, index) => (
-          <motion.button key={project.client} {...fadeUp} transition={{ ...fadeUp.transition, delay: index * 0.08 }} onClick={() => setActiveProject(project)} className="group overflow-hidden rounded-[8px] border border-white/10 bg-white/[.06] text-left backdrop-blur transition hover:-translate-y-2 hover:border-cyan-200/35 hover:shadow-glow light:border-slate-200 light:bg-white/75">
+          <motion.button key={project.client} {...fadeUp} transition={{ ...fadeUp.transition, delay: index * 0.08 }} onClick={() => setActiveProject(project)} className="group overflow-hidden rounded-[8px] border border-white/10 bg-white/[.06] text-left backdrop-blur transition hover:-translate-y-2 hover:border-cyan-200/35 hover:shadow-glow light:border-slate-200 light:bg-white light:hover:border-blue-300 light:hover:shadow-[0_18px_40px_rgba(30,58,138,.14)]">
             <div className="relative h-56 overflow-hidden">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_35%_30%,rgba(34,211,238,.55),transparent_16rem),linear-gradient(135deg,rgba(37,87,255,.7),rgba(4,7,17,.95)_56%,rgba(139,92,246,.45))]" />
-              <div className="absolute bottom-5 left-5 right-5">
-                <p className="mb-3 inline-flex rounded-full bg-black/50 px-3 py-1 text-xs text-cyan-100 backdrop-blur">{project.metric}</p>
+              <div className="absolute bottom-5 left-5 right-5 text-white">
+                <p className="mb-3 inline-flex rounded-full bg-black/50 px-3 py-1 text-xs text-cyan-100">{project.metric}</p>
                 <h3 className="font-display text-3xl font-bold">{project.client}</h3>
                 <p className="mt-1 text-sm text-white/70">{project.industry}</p>
               </div>
@@ -361,6 +400,9 @@ function PortfolioSection({
           </motion.button>
         ))}
       </div>
+      {visibleProjects.length === 0 && (
+        <p className="mx-auto max-w-7xl py-10 text-center text-white/60 light:text-slate-600">No projects match &ldquo;{query}&rdquo;.</p>
+      )}
     </section>
   );
 }
@@ -378,7 +420,7 @@ function AboutSection() {
         </motion.div>
         <div className="grid gap-4">
           {timeline.map((item, index) => (
-            <motion.div key={item.title} {...fadeUp} transition={{ ...fadeUp.transition, delay: index * 0.08 }} className="glass rounded-[8px] p-6 light:bg-white/85">
+            <motion.div key={item.title} {...fadeUp} transition={{ ...fadeUp.transition, delay: index * 0.08 }} className="glass rounded-[8px] p-6">
               <div className="flex items-start gap-5">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-cyan-300/15 font-display text-lg font-bold text-cyan-100 light:bg-blue-50 light:text-blue-700">0{index + 1}</span>
                 <div>
@@ -424,10 +466,10 @@ function FaqSection({ activeFaq, setActiveFaq }: { activeFaq: number; setActiveF
       <SectionHeading eyebrow="FAQ" title="Clear answers before the first call." copy="Simple answers about how Vision Organisation plans, creates, manages, and improves digital marketing work." />
       <div className="mx-auto max-w-3xl space-y-3">
         {faqs.map((item, index) => (
-          <button key={item.q} onClick={() => setActiveFaq(activeFaq === index ? -1 : index)} className="glass w-full rounded-[8px] p-5 text-left">
+          <button key={item.q} onClick={() => setActiveFaq(activeFaq === index ? -1 : index)} className="glass w-full rounded-[8px] p-5 text-left" aria-expanded={activeFaq === index}>
             <div className="flex items-center justify-between gap-5">
               <span className="font-display text-xl font-semibold">{item.q}</span>
-              <ChevronRight className={`h-5 w-5 transition ${activeFaq === index ? "rotate-90" : ""}`} />
+              <ChevronRight className={`h-5 w-5 shrink-0 transition ${activeFaq === index ? "rotate-90" : ""}`} />
             </div>
             <AnimatePresence>
               {activeFaq === index && (
@@ -454,13 +496,13 @@ function ContactSection() {
             Choose a private contact action. Phone numbers and email address stay hidden in the UI while the buttons open the right app automatically.
           </p>
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            <a href={`tel:${primaryPhone}`} className="glass inline-flex items-center justify-center rounded-[8px] p-5 font-semibold">
+            <a href={`tel:${primaryPhone}`} className="glass inline-flex items-center justify-center rounded-[8px] p-5 font-semibold transition hover:-translate-y-0.5 hover:border-cyan-300/40 light:hover:border-blue-300">
               <PhoneCall className="mr-3 h-5 w-5 text-cyan-200 light:text-blue-700" /> Call Us
             </a>
-            <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noreferrer" className="glass inline-flex items-center justify-center rounded-[8px] p-5 font-semibold">
+            <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noreferrer" className="glass inline-flex items-center justify-center rounded-[8px] p-5 font-semibold transition hover:-translate-y-0.5 hover:border-cyan-300/40 light:hover:border-blue-300">
               <Send className="mr-3 h-5 w-5 text-cyan-200 light:text-blue-700" /> WhatsApp Us
             </a>
-            <a href={`mailto:${primaryEmail}`} className="glass inline-flex items-center justify-center rounded-[8px] p-5 font-semibold">
+            <a href={`mailto:${primaryEmail}`} className="glass inline-flex items-center justify-center rounded-[8px] p-5 font-semibold transition hover:-translate-y-0.5 hover:border-cyan-300/40 light:hover:border-blue-300">
               <Mail className="mr-3 h-5 w-5 text-cyan-200 light:text-blue-700" /> Email Us
             </a>
             <div className="glass inline-flex items-center justify-center rounded-[8px] p-5 font-semibold">
@@ -481,7 +523,7 @@ function Footer() {
     <footer className="border-t border-white/10 px-5 py-10 light:border-slate-200 sm:px-8 lg:px-12">
       <div className="mx-auto flex max-w-7xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <span className="h-10 w-10 overflow-hidden rounded-full bg-black">
+          <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-black">
             <Image src="/logo.jpg" alt="Vision Organisation logo" width={48} height={48} className="h-full w-full object-cover" />
           </span>
           <div>
@@ -506,10 +548,10 @@ function Footer() {
 function FloatingActions() {
   return (
     <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-3">
-      <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noreferrer" className="grid h-12 w-12 place-items-center rounded-full bg-emerald-500 text-white shadow-lg" aria-label="WhatsApp Us">
+      <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noreferrer" className="grid h-12 w-12 place-items-center rounded-full bg-emerald-500 text-white shadow-lg transition hover:scale-105" aria-label="WhatsApp Us">
         <Send className="h-5 w-5" />
       </a>
-      <a href="#home" className="grid h-12 w-12 place-items-center rounded-full bg-white text-slate-950 shadow-lg" aria-label="Back to top">
+      <a href="#home" className="grid h-12 w-12 place-items-center rounded-full bg-white text-slate-950 shadow-lg transition hover:scale-105 light:bg-slate-950 light:text-white" aria-label="Back to top">
         <ArrowUp className="h-5 w-5" />
       </a>
     </div>
@@ -520,13 +562,13 @@ function ProjectModal({ project, onClose }: { project: Project | null; onClose: 
   return (
     <AnimatePresence>
       {project && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[180] overflow-y-auto bg-black/80 p-4 backdrop-blur-xl" role="dialog" aria-modal="true">
-          <motion.div initial={{ opacity: 0, y: 30, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 30, scale: 0.98 }} className="glass mx-auto my-10 max-w-5xl overflow-hidden rounded-[8px]">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[180] overflow-y-auto overscroll-contain bg-black/80 p-4 light:bg-slate-950/60" role="dialog" aria-modal="true" aria-label={`${project.client} case study`} data-lenis-prevent onClick={onClose}>
+          <motion.div initial={{ opacity: 0, y: 30, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 30, scale: 0.98 }} className="mx-auto my-10 max-w-5xl overflow-hidden rounded-[8px] border border-white/10 bg-[#0a1324] shadow-card light:border-slate-200 light:bg-white" onClick={(event) => event.stopPropagation()}>
             <div className="relative min-h-72 bg-[radial-gradient(circle_at_35%_30%,rgba(34,211,238,.55),transparent_16rem),linear-gradient(135deg,rgba(37,87,255,.75),rgba(4,7,17,.96)_56%,rgba(139,92,246,.45))] p-6 sm:p-8">
-              <button onClick={onClose} className="absolute right-5 top-5 grid h-10 w-10 place-items-center rounded-full bg-black/35" aria-label="Close case study">
+              <button onClick={onClose} className="absolute right-5 top-5 grid h-10 w-10 place-items-center rounded-full bg-black/35 text-white transition hover:bg-black/55" aria-label="Close case study">
                 <X className="h-5 w-5" />
               </button>
-              <div className="absolute bottom-8 left-6 right-6 sm:left-8 sm:right-8">
+              <div className="absolute bottom-8 left-6 right-6 text-white sm:left-8 sm:right-8">
                 <p className="mb-3 inline-flex rounded-full bg-black/45 px-3 py-1 text-sm text-cyan-100">{project.metric}</p>
                 <h2 className="font-display text-4xl font-bold sm:text-6xl">{project.client}</h2>
                 <p className="mt-2 text-white/70">{project.industry}</p>
@@ -542,19 +584,19 @@ function ProjectModal({ project, onClose }: { project: Project | null; onClose: 
                 <p className="mt-3 leading-7 text-white/75 light:text-slate-700">&ldquo;{project.feedback}&rdquo;</p>
               </div>
               <div className="space-y-4">
-                <div className="rounded-[8px] border border-white/10 bg-white/[.06] p-5 light:border-slate-200 light:bg-white/70">
+                <div className="rounded-[8px] border border-white/10 bg-white/[.06] p-5 light:border-slate-200 light:bg-slate-50">
                   <h4 className="font-display text-xl font-semibold">Results</h4>
                   <div className="mt-4 space-y-2">
                     {project.results.map((result) => (
-                      <p key={result} className="rounded-[8px] bg-black/25 px-3 py-2 text-sm light:bg-slate-100">{result}</p>
+                      <p key={result} className="rounded-[8px] bg-black/25 px-3 py-2 text-sm light:bg-white light:text-slate-800">{result}</p>
                     ))}
                   </div>
                 </div>
-                <div className="rounded-[8px] border border-white/10 bg-white/[.06] p-5 light:border-slate-200 light:bg-white/70">
+                <div className="rounded-[8px] border border-white/10 bg-white/[.06] p-5 light:border-slate-200 light:bg-slate-50">
                   <h4 className="font-display text-xl font-semibold">Gallery</h4>
                   <div className="mt-4 grid gap-2">
                     {project.gallery.map((item) => (
-                      <div key={item} className="rounded-[8px] bg-[linear-gradient(135deg,rgba(34,211,238,.25),rgba(37,87,255,.18))] px-3 py-4 text-sm">{item}</div>
+                      <div key={item} className="rounded-[8px] bg-[linear-gradient(135deg,rgba(34,211,238,.25),rgba(37,87,255,.18))] px-3 py-4 text-sm light:bg-[linear-gradient(135deg,rgba(34,211,238,.14),rgba(37,87,255,.10))] light:text-slate-800">{item}</div>
                     ))}
                   </div>
                 </div>

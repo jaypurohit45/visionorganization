@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
+import SmoothScroll from "@/components/smooth-scroll";
 import "./globals.css";
 
 const inter = Inter({
@@ -13,6 +14,9 @@ const space = Space_Grotesk({
   variable: "--font-space",
   display: "swap"
 });
+
+// Applies the saved theme before first paint so light mode never flashes dark.
+const themeScript = `try{if(localStorage.getItem("vo-theme")==="light")document.documentElement.classList.add("light")}catch(e){}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://visionorganisation.com"),
@@ -70,8 +74,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en-IN" className={`${inter.variable} ${space.variable}`}>
-      <body className="font-sans antialiased">{children}</body>
+    <html lang="en-IN" className={`${inter.variable} ${space.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="font-sans antialiased">
+        <SmoothScroll>{children}</SmoothScroll>
+      </body>
     </html>
   );
 }
