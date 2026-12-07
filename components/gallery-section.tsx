@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
 import { useLenis } from "lenis/react";
 import { ChevronLeft, ChevronRight, Clapperboard, Images, Layers, Volume2, VolumeX, X } from "lucide-react";
@@ -16,6 +16,7 @@ export default function GallerySection() {
   const [tab, setTab] = useState<Tab>("reels");
   const [viewer, setViewer] = useState<Viewer>(null);
   const lenis = useLenis();
+  const openReel = useCallback((index: number) => setViewer({ kind: "reel", index }), []);
 
   useEffect(() => {
     if (!viewer) return;
@@ -76,7 +77,7 @@ export default function GallerySection() {
       <AnimatePresence mode="wait" initial={false}>
         {tab === "reels" ? (
           <motion.div key="reels" id="gallery-reels" role="tabpanel" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.35, ease }}>
-            <ReelsCarousel paused={viewer !== null} onOpen={(index) => setViewer({ kind: "reel", index })} />
+            <ReelsCarousel paused={viewer !== null} onOpen={openReel} />
           </motion.div>
         ) : (
           <motion.div key="posts" id="gallery-posts" role="tabpanel" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.35, ease }}>
@@ -153,12 +154,18 @@ function slideX(offset: number, card: number, gap: number) {
 // The slider opens on the second reel (The Look Book salon), the strongest showcase piece.
 const DEFAULT_REEL = 1;
 
+// Movement below this many pixels is a tap, not a drag, so a slightly shaky click still selects a reel.
+const DRAG_THRESHOLD = 10;
+
 function ReelsCarousel({ paused, onOpen }: { paused: boolean; onOpen: (index: number) => void }) {
   const count = galleryReels.length;
-  const [active, setActive] = useState(DEFAULT_REEL);
+  // The reel the slider has come to rest on. It only changes when a slide finishes, so videos are never
+  // mounted, rewound or started mid-motion, and React does not re-render while reels are moving.
+  const [settled, setSettled] = useState(DEFAULT_REEL);
   const [muted, setMuted] = useState(true);
   const [inView, setInView] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
   const dragged = useRef(false);
   const panStart = useRef(0);
   const metrics = useSliderMetrics(viewportRef);
@@ -169,26 +176,34 @@ function ReelsCarousel({ paused, onOpen }: { paused: boolean; onOpen: (index: nu
   // Continuous slider position in slides (unbounded); slide i is centred when position = i (mod count).
   const position = useMotionValue(DEFAULT_REEL);
 
-  useMotionValueEvent(position, "change", (value) => {
-    const next = mod(Math.round(value), count);
-    setActive((current) => (current === next ? current : next));
-  });
-
-  // The reel the slider is settling on. Gestures count from here, so quick repeated swipes never skip or reverse.
+  // The reel the slider is heading to. Gestures count from here, so quick repeated taps and swipes never skip or reverse.
   const targetRef = useRef(DEFAULT_REEL);
 
   const snapTo = useCallback(
     (target: number) => {
-      targetRef.current = Math.round(target);
-      animate(position, targetRef.current, snapSpring);
+      const next = Math.round(target);
+      targetRef.current = next;
+      animate(position, next, { ...snapSpring, onComplete: () => setSettled(mod(next, count)) });
     },
-    [position]
+    [position, count]
   );
-  const go = (delta: number) => snapTo(targetRef.current + delta);
-  const goTo = (index: number) => {
-    const current = targetRef.current;
-    snapTo(current + loopOffset(index, current, count));
-  };
+  const go = useCallback((delta: number) => snapTo(targetRef.current + delta), [snapTo]);
+  const goTo = useCallback(
+    (index: number) => {
+      const current = targetRef.current;
+      snapTo(current + loopOffset(index, current, count));
+    },
+    [snapTo, count]
+  );
+
+  const onSelect = useCallback(
+    (index: number) => {
+      if (dragged.current) return;
+      if (index === mod(targetRef.current, count)) onOpen(index);
+      else goTo(index);
+    },
+    [count, goTo, onOpen]
+  );
 
   useEffect(() => {
     const node = viewportRef.current;
@@ -206,11 +221,11 @@ function ReelsCarousel({ paused, onOpen }: { paused: boolean; onOpen: (index: nu
       event.preventDefault();
       go(-1);
     } else if (event.key === "Enter") {
-      onOpen(active);
+      onOpen(mod(targetRef.current, count));
     }
   };
 
-  const nearby = (index: number) => Math.abs(loopOffset(index, active, count)) <= 1;
+  const nearby = (index: number) => Math.abs(loopOffset(index, settled, count)) <= 1;
 
   return (
     <div>
@@ -223,15 +238,24 @@ function ReelsCarousel({ paused, onOpen }: { paused: boolean; onOpen: (index: nu
         aria-label="Client reels"
         onKeyDown={onKeyDown}
         onPointerDownCapture={() => {
+          dragging.current = false;
           dragged.current = false;
         }}
-        onPanStart={() => {
-          dragged.current = true;
-          position.stop();
-          panStart.current = position.get();
+        onPan={(_, info) => {
+          if (!dragging.current) {
+            if (Math.abs(info.offset.x) < DRAG_THRESHOLD) return;
+            // A real drag starts: take over from any running slide, without a jump.
+            dragging.current = true;
+            dragged.current = true;
+            position.stop();
+            panStart.current = position.get() + info.offset.x / step;
+          }
+          position.set(panStart.current - info.offset.x / step);
         }}
-        onPan={(_, info) => position.set(panStart.current - info.offset.x / step)}
         onPanEnd={(_, info) => {
+          // A tap: leave any running slide alone and let the click select the reel.
+          if (!dragging.current) return;
+          dragging.current = false;
           // Project where a flick would land, then settle on the nearest reel.
           const projected = position.get() - (info.velocity.x * 0.2) / step;
           let target = Math.round(projected);
@@ -246,11 +270,8 @@ function ReelsCarousel({ paused, onOpen }: { paused: boolean; onOpen: (index: nu
         style={{ height: cardHeight + 70, touchAction: "pan-y", perspective: lite ? undefined : 1400, overflowX: "clip", overflowY: "visible" }}
         className="relative -mx-5 cursor-grab select-none outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-300/60 sm:-mx-8 lg:-mx-12"
       >
-        {/* Ambient light: the centred reel's colours spill softly behind the strip. */}
-        {!lite &&
-          galleryReels.map((reel, index) =>
-            nearby(index) ? <AmbientGlow key={reel.id} reel={reel} index={index} count={count} position={position} /> : null
-          )}
+        {/* Ambient light: the centred reel's colours spill softly behind the strip. All stay mounted; hidden ones cost nothing. */}
+        {!lite && galleryReels.map((reel, index) => <AmbientGlow key={reel.id} reel={reel} index={index} count={count} position={position} />)}
 
         {galleryReels.map((reel, index) => (
           <ReelSlide
@@ -262,16 +283,12 @@ function ReelsCarousel({ paused, onOpen }: { paused: boolean; onOpen: (index: nu
             metrics={metrics}
             height={cardHeight}
             lite={lite}
-            isActive={index === active}
+            isActive={index === settled}
             preload={!lite && nearby(index)}
-            playing={index === active && inView && !paused}
+            playing={index === settled && inView && !paused}
             muted={muted}
             setMuted={setMuted}
-            onClick={() => {
-              if (dragged.current) return;
-              if (index === active) onOpen(index);
-              else goTo(index);
-            }}
+            onSelect={onSelect}
           />
         ))}
 
@@ -291,31 +308,37 @@ function ReelsCarousel({ paused, onOpen }: { paused: boolean; onOpen: (index: nu
           </button>
         ))}
 
-        {/* Dots sit right under the centred reel. */}
-        <div
-          onPointerDownCapture={(event) => event.stopPropagation()}
-          style={{ top: 40 + cardHeight + 18 }}
-          className="absolute left-1/2 z-[150] flex -translate-x-1/2 items-center gap-1.5"
-        >
-          {galleryReels.map((reel, index) => (
-            <button
-              key={reel.id}
-              onClick={() => goTo(index)}
-              aria-label={`Show reel ${index + 1}`}
-              aria-current={index === active}
-              className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${index === active ? "w-6 bg-cyan-300 light:bg-blue-600" : "w-1.5 bg-white/30 hover:bg-white/60 light:bg-slate-300 light:hover:bg-slate-400"}`}
-            />
-          ))}
-        </div>
+        <ReelDots position={position} count={count} top={40 + cardHeight + 18} onSelect={goTo} />
       </motion.div>
+    </div>
+  );
+}
 
+// Dots follow the live position on their own, so only they re-render while the slider moves.
+function ReelDots({ position, count, top, onSelect }: { position: MotionValue<number>; count: number; top: number; onSelect: (index: number) => void }) {
+  const [current, setCurrent] = useState(() => mod(Math.round(position.get()), count));
+  useMotionValueEvent(position, "change", (value) => {
+    const next = mod(Math.round(value), count);
+    setCurrent((previous) => (previous === next ? previous : next));
+  });
+  return (
+    <div onPointerDownCapture={(event) => event.stopPropagation()} style={{ top }} className="absolute left-1/2 z-[150] flex -translate-x-1/2 items-center gap-1.5">
+      {galleryReels.map((reel, index) => (
+        <button
+          key={reel.id}
+          onClick={() => onSelect(index)}
+          aria-label={`Show reel ${index + 1}`}
+          aria-current={index === current}
+          className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${index === current ? "w-6 bg-cyan-300 light:bg-blue-600" : "w-1.5 bg-white/30 hover:bg-white/60 light:bg-slate-300 light:hover:bg-slate-400"}`}
+        />
+      ))}
     </div>
   );
 }
 
 const glowMask = "radial-gradient(ellipse 48% 46% at 50% 50%, black 20%, transparent 100%)";
 
-function AmbientGlow({ reel, index, count, position }: { reel: GalleryReel; index: number; count: number; position: MotionValue<number> }) {
+const AmbientGlow = memo(function AmbientGlow({ reel, index, count, position }: { reel: GalleryReel; index: number; count: number; position: MotionValue<number> }) {
   // Fully visible when centred, fading out as it slides away, so colours cross-fade while dragging.
   const opacity = useTransform(position, (p) => Math.max(0, 1 - Math.abs(loopOffset(index, p, count))));
   return (
@@ -330,9 +353,10 @@ function AmbientGlow({ reel, index, count, position }: { reel: GalleryReel; inde
       />
     </motion.div>
   );
-}
+});
 
-function ReelSlide({
+// Memoised: while the slider moves only motion values change, so reels never re-render mid-slide.
+const ReelSlide = memo(function ReelSlide({
   reel,
   index,
   count,
@@ -345,7 +369,7 @@ function ReelSlide({
   playing,
   muted,
   setMuted,
-  onClick
+  onSelect
 }: {
   reel: GalleryReel;
   index: number;
@@ -359,7 +383,7 @@ function ReelSlide({
   playing: boolean;
   muted: boolean;
   setMuted: (value: boolean) => void;
-  onClick: () => void;
+  onSelect: (index: number) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -441,7 +465,7 @@ function ReelSlide({
       <div
         role="button"
         tabIndex={-1}
-        onClick={onClick}
+        onClick={() => onSelect(index)}
         aria-label={isActive ? `Open ${reel.title}` : `Show ${reel.title}`}
         className="relative h-full w-full cursor-pointer overflow-hidden rounded-[22px] bg-slate-900 shadow-[0_24px_50px_-28px_rgba(0,0,0,.85)] light:bg-slate-200 light:shadow-[0_14px_30px_-20px_rgba(15,23,42,.45)]"
       >
@@ -489,7 +513,7 @@ function ReelSlide({
       </div>
     </motion.div>
   );
-}
+});
 
 function PostsGrid({ onOpen }: { onOpen: (index: number) => void }) {
   return (

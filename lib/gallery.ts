@@ -137,7 +137,7 @@ export const galleryPosts: GalleryPost[] = [
   },
   {
     "id": "gir-cow-ghee",
-    "client": "Vision Organisation",
+    "client": "Gir Dhenu",
     "title": "Pure Gir Cow Ghee",
     "caption": "Traditional bilona ghee campaign creative.",
     "date": "2026-11-30",
